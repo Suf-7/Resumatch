@@ -1,0 +1,173 @@
+<!doctype html><html><head><meta charset=utf-8><title>Resumatch Viva Prep</title><style>
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: Georgia, Charter, serif; font-size: 10.5pt; line-height: 1.4; color: #1a202c; }
+h1 { color: #1a365d; font-size: 20pt; border-bottom: 2px solid #2b6cb0; padding-bottom: 4pt; }
+h2 { color: #2b6cb0; font-size: 13.5pt; margin-top: 1.2em; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin-top: 0.9em; page-break-after: avoid; }
+p, li { margin: 0.25em 0; }
+blockquote { border-left: 3px solid #2b6cb0; margin: 0.6em 0; padding: 0.4em 0.8em; background: #f7fafc; }
+code, pre { font-family: Menlo, monospace; font-size: 8.8pt; }
+pre { background: #f7fafc; border: 1px solid #e2e8f0; padding: 8pt; white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; font-size: 9.2pt; margin: 0.5em 0 0.8em; }
+th, td { border: 1px solid #cbd5e0; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #edf2f7; }
+hr { border: none; border-top: 1px solid #cbd5e0; margin: 1em 0; }
+a { color: #2b6cb0; }
+ul { padding-left: 1.3em; }
+</style></head><body><h1>Resumatch — Final Evaluation / Viva Prep</h1>
+<p><b>Read this before the TA viva.</b> It is written so you can answer out loud: what you built, why you chose it, what the numbers mean, and what you would say if challenged.</p>
+<table><tr><th>Links</th><th></th></tr><tr><td>Repo</td><td>https://github.com/Suf-7/Resumatch</td></tr><tr><td>Weights</td><td>https://huggingface.co/Suf7/resumatch-models</td></tr><tr><td>App</td><td>`make app` → http://localhost:8501</td></tr><tr><td>Reports</td><td>`report/Resumatch_Deliverable{1,2,3}.pdf`</td></tr></table>
+<p><b>Team:</b> Muhammad Sufyan (24L-2601), Muaaz Fahad (24L-2563), Hanan Ishaque (24L-2537) — BSDS-5B, Track A.</p>
+<hr>
+<h2>0. One-minute pitch (memorize this)</h2>
+<blockquote>Resumatch is a resume–job matching app for the Pakistani market. A candidate uploads a CV and gets the <b>top 3 Rozee.pk jobs</b> with an apply link, a learned MatchNet score, a rule-based ATS score, and the skills they are missing. Recruiters paste a JD and several CVs and get a ranked shortlist.</blockquote>
+<p>&gt;</p>
+<blockquote>We use a <b>two-stage</b> design: a fine-tuned MiniLM <b>bi-encoder</b> shortlists 20 postings by cosine similarity (fast, embeddings can be precomputed), then <b>MatchNet</b> (a small PyTorch MLP) re-ranks using embedding interactions plus ten interpretable features.</blockquote>
+<p>&gt;</p>
+<blockquote>On our occupation-level test pairs MatchNet reaches <b>AUC 0.86</b>; on external human fit labels <b>AUC 0.77</b>, beating ATS rules, TF-IDF, pretrained MiniLM, and gradient boosting. Hard negatives (related occupations) are still the main failure. A bias check shows at most <b>1.7%</b> of decisions flip when gender, origin, or university is swapped.</blockquote>
+<hr>
+<h2>1. Problem and product (Phase 1)</h2>
+<h3>What problem?</h3>
+<p>Hiring is two-sided matching. Candidates send generic CVs; recruiters get more applications than they can read. Keyword ATS tools reward stuffing and miss people who phrase skills differently. Our data showed a vocabulary gap: many skills requested in jobs never appear in any resume.</p>
+<h3>What did we ship?</h3>
+<table><tr><th>Mode</th><th>Input</th><th>Output</th></tr><tr><td>**Candidate**</td><td>Resume (PDF/TXT/DOCX)</td><td>Top-3 open (or demo) Rozee.pk postings: apply URL, MatchNet %, ATS 0–100, matched/missing skills</td></tr><tr><td>**Recruiter**</td><td>Job description + several resumes</td><td>Ranked shortlist with the same scores</td></tr></table>
+<h3>Why Track A (app), not pure research?</h3>
+<p>The course track is Application Development. The product requirement drove the architecture: ranking thousands of jobs must be fast → bi-encoder retrieval; explaining skills to the user → explicit ATS features in MatchNet.</p>
+<h3>Likely TA questions</h3>
+<p><b>Q: Why not just ChatGPT / an LLM API for matching?</b>  </p>
+<p>A: LLMs are expensive and non-deterministic for bulk ranking, hard to evaluate with AUC/F1, and the brief wants *our* trained models. We use LLMs only optionally for labelling/synthetic data. Inference is local PyTorch.</p>
+<p><b>Q: Why Rozee.pk?</b>  </p>
+<p>A: Pakistani market, apply URLs and closing dates exist so we can show jobs the user can still apply to. LinkedIn Kaggle data is for *training* only (postings already closed).</p>
+<p><b>Q: What is an ATS score?</b>  </p>
+<p>A: Rule-based 0–100 weighted mean: skills 0.50, experience 0.20, title 0.15, structure 0.15. Components the job does not specify are skipped and weights rescaled. It is a baseline *and* a feature inside MatchNet, and it powers the skill-gap UI.</p>
+<hr>
+<h2>2. Data (Phase 2) — know the counts</h2>
+<table><tr><th>Asset</th><th>Number</th><th>Role</th></tr><tr><td>Cleaned resumes</td><td>**2,632**</td><td>Train/eval + app input</td></tr><tr><td>Cleaned jobs</td><td>**28,088** (27,740 LinkedIn + 348 Rozee.pk)</td><td>LinkedIn = train; Rozee = live pool</td></tr><tr><td>Weak pairs</td><td>**15,755** (≈50% pos, hard + random neg)</td><td>Task A training/eval</td></tr><tr><td>Human fit pairs</td><td>**8,000** (train+val+test from HF dataset)</td><td>Task B eval</td></tr><tr><td>Open-jobs pool</td><td>up to **348** Rozee with URLs</td><td>Product ranking</td></tr></table>
+<h3>Cleaning (say the pipeline)</h3>
+<p>Empty/non-English drop → encoding/HTML cleanup → exact + near-duplicate removal (TF-IDF &gt; 0.95) → length outliers → PII mask (email, phone, URL).</p>
+<h3>Splits — this is a favourite TA topic</h3>
+<p><b>70 / 15 / 15 by entity (resume and posting), not by pair.</b>  </p>
+<p>If the same resume appeared in train and test with different jobs, the model could memorize the person. Pairs are only formed *within* a split.</p>
+<p><b>Task B:</b> official test file kept; validation = 15% of *training job descriptions* (<code>GroupShuffleSplit</code>), so val/test measure generalization to unseen JDs. Caveat: almost all test *resumes* also appear in train with other jobs — so Task B tests new postings more than new people. Say this honestly.</p>
+<h3>Weak labels vs human labels</h3>
+<ul>
+<li><b>Task A (weak):</b> positive = same occupation category. Easy to game by “detecting IT vs HR.” Necessary but not sufficient for fit.</li>
+<li><b>Task B (human):</b> No / Potential / Good Fit → binary = Potential or Good. Harder and more meaningful.</li>
+</ul><p><b>Q: Isn’t Task A circular?</b>  </p>
+<p>A: Partly — that is why we also report Task B and why hard negatives (related occupations) are the real stress test. On hard negatives MatchNet is still weak (~0.49 error rate).</p>
+<hr>
+<h2>3. Architecture (draw this on the board)</h2>
+<pre>
+Resume text ──┐
+              ├──► Shared MiniLM-L6 encoder ──► u, v (384-d, L2-norm)
+Job texts  ───┘         │
+                        ▼
+              cosine(u, v) → top-20 shortlist
+                        │
+        ┌───────────────┴───────────────┐
+        │  [u, v, |u−v|, u⊙v] (1536)    │  10 ATS features
+        │  Linear → ReLU → Dropout      │  Linear 10→32 → ReLU
+        └───────────────┬───────────────┘
+                        ▼
+              concat → Linear → ReLU → Dropout → logit → σ
+                        ▼
+              MatchNet score + ATS score + skill gaps → top 3
+</pre>
+<h3>Stage 1 — Bi-encoder</h3>
+<table><tr><th>Piece</th><th>Choice</th><th>Why</th></tr><tr><td>Base</td><td>`all-MiniLM-L6-v2`</td><td>Small (22.7M), fast on M1, strong sentence embeddings</td></tr><tr><td>Pooling</td><td>Mean + L2</td><td>Standard for cosine retrieval</td></tr><tr><td>Max length</td><td>**256** tokens</td><td>Median resume is long; 128 was clearly worse in the grid</td></tr><tr><td>Loss</td><td>Multiple-negatives ranking + 1 hard negative, scale 20</td><td>Directly optimizes “pick the right job in the batch”; hard negatives teach related occupations</td></tr><tr><td>Optimizer</td><td>AdamW, wd 0.01, 10% warmup, linear decay, clip 1.0</td><td>Standard for transformers</td></tr><tr><td>Hardware</td><td>PyTorch MPS, gradient checkpointing</td><td>Fit 16 GB Mac</td></tr></table>
+<p><b>Selected config:</b> lr <b>1e-4</b>, batch <b>32</b>, len <b>256</b>, best epoch <b>3</b>.  </p>
+<p>Raised val AUC (hard) <b>0.54 → 0.72</b>, P@3 <b>0.43 → 0.63</b>.</p>
+<p><b>Why not a cross-encoder for everything?</b>  </p>
+<p>Cross-encoder (joint [resume; job]) is more accurate per pair but O(n) forwards for n jobs. Product needs ranking over hundreds of postings → bi-encoder + shortlist is the industry pattern (retrieval then re-rank).</p>
+<h3>Stage 2 — MatchNet</h3>
+<table><tr><th>Piece</th><th>Choice</th><th>Why</th></tr><tr><td>Interaction</td><td>`[u, v, \</td><td>u−v\</td><td>, u⊙v]`</td><td>Classic matching MLP; captures difference and agreement</td></tr><tr><td>Features</td><td>tfidf_cos, skill_cov, skill_jacc, log skill counts, years_fit/missing, title_match, structure, ats_score</td><td>Explainable to user; skill gap UI</td></tr><tr><td>Loss</td><td>BCEWithLogits + `pos_weight`</td><td>Handles class imbalance in gradient</td></tr><tr><td>Regularization</td><td>Dropout + early stop on **val AUC** (patience 6)</td><td>AUC = ranking quality the product needs; loss can rise while AUC is still fine</td></tr></table>
+<p><b>Selected Task A:</b> lr 1e-3, batch 64, dropout 0.3, H=256 (val AUC 0.860).  </p>
+<p><b>Selected Task B:</b> lr 1e-3, batch 64, dropout 0.5, H=128 (val AUC 0.807) — smaller data → stronger dropout, smaller net.</p>
+<h3>Ablations (say these)</h3>
+<table><tr><th>Ablation</th><th>Task A val AUC</th><th>Task B val AUC</th><th>Meaning</th></tr><tr><td>Full MatchNet</td><td>**0.860**</td><td>**0.807**</td><td>—</td></tr><tr><td>Pretrained embeddings (no fine-tune)</td><td>0.783</td><td>**0.820**</td><td>Fine-tuning helps A a lot; on B pretrained is slightly *better* (encoder overfit to occupations)</td></tr><tr><td>No ATS feature branch</td><td>0.834</td><td>0.800</td><td>Features help a bit; embeddings carry most of the load</td></tr></table>
+<p><b>Honest line for TA:</b> We keep one fine-tuned encoder for the product. Fine-tuning on occupation labels does not fully transfer to human fit labels — that is a limitation and future work (fine-tune on graded fit).</p>
+<hr>
+<h2>4. Metrics — why not accuracy?</h2>
+<table><tr><th>Metric</th><th>Why we use it</th></tr><tr><td>**Precision**</td><td>Of jobs we recommend, how many are real matches — bad precision wastes applications</td></tr><tr><td>**Recall**</td><td>Of real matches, how many we find</td></tr><tr><td>**F1**</td><td>Harmonic mean; threshold chosen on **val** (max F1), frozen on test</td></tr><tr><td>**AUC-ROC**</td><td>Threshold-free ranking quality; primary metric</td></tr><tr><td>**PR-AUC**</td><td>Better when positives are rare in deployment</td></tr><tr><td>**P@3**</td><td>Matches the product (three recommendations)</td></tr></table>
+<p>Accuracy is reported only for completeness: in production almost every job is a non-match for a given resume.</p>
+<p><b>Bootstrap:</b> 1,000 resamples → 95% CIs on test AUC/F1.</p>
+<hr>
+<h2>5. Results you must know cold</h2>
+<h3>Classification (test)</h3>
+<table><tr><th>Model</th><th>Task A AUC</th><th>Task A F1</th><th>Task B AUC</th><th>Task B F1</th></tr><tr><td>ATS rules</td><td>0.59</td><td>0.66</td><td>0.54</td><td>0.68</td></tr><tr><td>TF-IDF cosine</td><td>0.57</td><td>0.70</td><td>0.61</td><td>0.66</td></tr><tr><td>MiniLM pretrained</td><td>0.66</td><td>0.69</td><td>0.58</td><td>0.67</td></tr><tr><td>Bi-encoder fine-tuned</td><td>0.79</td><td>0.74</td><td>0.63</td><td>0.70</td></tr><tr><td>Gradient boosting</td><td>0.83</td><td>0.76</td><td>0.70</td><td>0.71</td></tr><tr><td>**MatchNet**</td><td>**0.86**</td><td>**0.78**</td><td>**0.77**</td><td>**0.74**</td></tr></table>
+<p><b>Talking points</b></p>
+<ul>
+<li>ATS alone is near chance on ranking (high recall, accepts almost everything).</li>
+<li>Fine-tuning the encoder is the big jump on Task A retrieval/classification.</li>
+<li>MatchNet beats the best classical baseline (gradient boosting) on both tasks.</li>
+<li>Task B is harder; gains are smaller but still clear.</li>
+</ul><h3>Retrieval P@3 (occupation relevance)</h3>
+<table><tr><th>Ranker</th><th>P@3</th></tr><tr><td>Random</td><td>0.05</td></tr><tr><td>TF-IDF</td><td>0.41</td></tr><tr><td>MiniLM pretrained</td><td>0.42</td></tr><tr><td>Fine-tuned bi-encoder</td><td>**0.63**</td></tr><tr><td>+ MatchNet re-rank</td><td>**0.64**</td></tr></table>
+<p>Re-ranking adds little on *occupation* P@3 (already solved by the bi-encoder) but gives a calibrated score and skill features for the UI.</p>
+<h3>Error analysis</h3>
+<ul>
+<li>Hard-negative error <b>0.49</b> vs positive <b>0.12</b> / random <b>0.11</b> → main failure = related occupations.</li>
+<li>Worst categories by F1: Automobile, Banking, BPO. Best: Advocate, HR, Business Development.</li>
+<li>False positives often have high title/skill overlap with the *wrong* job.</li>
+<li>Task B: error falls No Fit → Potential → Good (Potential is the ambiguous middle).</li>
+</ul><h3>Bias check (300 pairs)</h3>
+<table><tr><th>Test</th><th>Mean Δ</th><th>Decisions flipped</th></tr><tr><td>Gender (name)</td><td>+0.010</td><td>0.7%</td></tr><tr><td>Origin (name)</td><td>−0.014</td><td>1.7%</td></tr><tr><td>University</td><td>~0</td><td>1.3%</td></tr><tr><td>Pronouns</td><td>~0</td><td>0%</td></tr></table>
+<p><b>Line:</b> Statistically detectable name effects exist but are tiny; they almost never change accept/reject. University and pronouns do nothing measurable.</p>
+<hr>
+<h2>6. App &amp; deployment (Phase 5)</h2>
+<ul>
+<li><b>Streamlit</b> (<code>app/streamlit_app.py</code>) → <code>MatchScorer</code> in <code>src/predict.py</code> (same code as evaluation).</li>
+<li>Loads bi-encoder + MatchNet once (<code>st.cache_resource</code>).</li>
+<li>If all live jobs expired → demo pool (full Rozee scrape) + warning; <code>make refresh</code> updates.</li>
+<li>Weights <b>not</b> in Git (&gt;100MB rule) → Hugging Face <code>Suf7/resumatch-models</code>; <code>make weights</code>.</li>
+</ul><p><b>Q: Is the app “hosted”?</b>  </p>
+<p>A: Runnable locally with one command; weights on HF; repo public. For viva demo: <code>make weights &amp;&amp; make app</code>.</p>
+<p><b>Demo script:</b> Candidate tab → Use sample resume → Find matches → show apply link, meters, missing skills. Optionally Recruiter tab with a pasted JD.</p>
+<hr>
+<h2>7. Reproducibility &amp; Git (they will ask)</h2>
+<pre>
+make setup &amp;&amp; make weights          # or make train (~1.5 h on M1)
+make evaluate error-analysis bias-check
+make app                            # UI
+make report3                        # final PDF
+</pre>
+<ul>
+<li><code>requirements.txt</code> pins torch, sentence-transformers, sklearn, streamlit, pypdf.</li>
+<li>Seed 42 everywhere.</li>
+<li>No GitHub web “Upload files” — CLI commits (course rule).</li>
+<li>Contribution table maps modules: Sufyan = models/train/eval/app/reports; Muaaz = <code>error_analysis.py</code>; Hanan = <code>bias_check.py</code>.</li>
+</ul><hr>
+<h2>8. Limitations (always volunteer these — looks mature)</h2>
+<ul>
+<li>Task A labels = occupation, not seniority/skill fit.  </li>
+<li>Hard negatives ≈ chance for MatchNet.  </li>
+<li>Fine-tuning on occupations does not help Task B as much as hoped.  </li>
+<li>Live Rozee pool expires in ~a week; demo may show closed links.  </li>
+<li>Inputs truncated at 256 tokens.  </li>
+<li>Task B test resumes largely seen in train (new JDs, not new people).</li>
+</ul><p><b>Future work (if asked):</b> fine-tune on graded fit; harder negative mining; refresh/crawl more categories; longer context or hierarchical encoding; optional LLM bullet rewrites (planned, not core matcher).</p>
+<hr>
+<h2>9. Rapid-fire Q&amp;A bank</h2>
+<p><b>Frameworks?</b> PyTorch + sentence-transformers for deep models; scikit-learn for baselines and metrics.</p>
+<p><b>Why AdamW not SGD?</b> Adaptive rates + decoupled weight decay work better for transformers / small MLPs with sparse text features.</p>
+<p><b>Why early stop on AUC not loss?</b> Product cares about ranking; BCE can get worse while ranking stays good (overconfidence).</p>
+<p><b>Why batch 32 for bi-encoder?</b> Memory on MPS; also sets number of in-batch negatives. Grid also tried 16 (more steps) and length 128 (worse).</p>
+<p><b>What is a hard negative?</b> Job with similar text but *different* occupation — mined in Deliverable 1. Separating these is the hard problem.</p>
+<p><b>pos_weight?</b> <code>n_neg / n_pos</code> in BCE so minority class isn’t ignored.</p>
+<p><b>Why not K-fold?</b> Fine-tuning MiniLM × folds × grid is too expensive; entity split + bootstrap CIs is enough.</p>
+<p><b>Leakage controls?</b> Entity splits; scalers/TF-IDF/encoder fine-tune only see train; test thresholds frozen from val.</p>
+<p><b>Skill extraction?</b> ESCO gazetteer (dictionary), not a trained NER — simple, explainable; Phase 3 optional NER was deprioritized for the matcher.</p>
+<p><b>Streaming inference latency?</b> Encode resume once; jobs can be pre-embedded; shortlist 20 → MatchNet is tiny (milliseconds after embedding).</p>
+<p><b>Why MatchNet over only cosine?</b> Cosine ignores explicit skills/years; MatchNet + ATS features improves AUC and produces skill gaps for the UI.</p>
+<p><b>Difference Task A vs B numbers?</b> A is easier (category). B needs real fit judgment. Always cite both.</p>
+<p><b>If MatchNet score is ~100% often?</b> On the demo Rozee pool the model can be over-confident; ATS score and missing skills still show gaps — say that and point to hard-negative weakness.</p>
+<p><b>Ethics / bias?</b> Anonymized resumes; counterfactual name/university/pronoun tests; small score shifts, low flip rate.</p>
+<p><b>What would you change with more time?</b> Fit-label fine-tuning, better hard negatives, live crawl refresh, longer context, user study on the UI.</p>
+<hr>
+<h2>10. File map (if they ask “where is X?”)</h2>
+<table><tr><th>Thing</th><th>Path</th></tr><tr><td>Bi-encoder train</td><td>`src/models/bi_encoder.py`, `src/train_bi_encoder.py`</td></tr><tr><td>MatchNet</td><td>`src/models/matchnet.py`, `src/train_matchnet.py`</td></tr><tr><td>Inference / recommend</td><td>`src/predict.py`</td></tr><tr><td>Eval + metrics</td><td>`src/evaluate.py`, `src/retrieval_eval.py`</td></tr><tr><td>Error analysis</td><td>`src/error_analysis.py`</td></tr><tr><td>Bias check</td><td>`src/bias_check.py`</td></tr><tr><td>Streamlit app</td><td>`app/streamlit_app.py`</td></tr><tr><td>Data pipeline</td><td>`data_scripts/`</td></tr><tr><td>Numbers for reports</td><td>`report/stats/*.json`</td></tr></table>
+<hr>
+<h2>11. Closing line</h2>
+<blockquote>We treated matching as retrieval plus explainable re-ranking, measured it on weak and human labels with proper entity splits, documented failures and bias, and shipped a Streamlit app that uses the same <code>MatchScorer</code> as the evaluation — so the demo and the numbers are the same system.</blockquote>
+<hr>
+<p>*Generated for Resumatch final evaluation. Numbers match <code>report/stats/</code> as of Deliverable 3.*</p></body></html>
